@@ -1,29 +1,27 @@
-
 <?php
-// Slack message se Patient, Clinic, Date, Diagnosis nikalta hai
-function parseSlackMessage($text) {
-    $data = [
-        'clinic' => '',
-        'patient_name' => '',
-        'date' => date('Y-m-d'),
-        'diagnosis' => '',
-        'phone' => ''
-    ];
+// Slack se message aayega, is file ko pakdega
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/parser.php';
+require_once __DIR__ . '/create_appointment.php';
 
-    $lines = explode("\n", $text);
-    foreach ($lines as $line) {
-        if (strpos($line, ':') === false) continue;
-        list($key, $value) = explode(':', $line, 2);
-        $key = strtolower(trim($key));
-        $value = trim($value);
+$input = file_get_contents('php://input');
+$data = json_decode($input, true);
 
-        if ($key === 'clinic') $data['clinic'] = $value;
-        if ($key === 'patient') $data['patient_name'] = $value;
-        if ($key === 'date') $data['date'] = $value;
-        if ($key === 'diagnosis') $data['diagnosis'] = $value;
-        if ($key === 'phone') $data['phone'] = $value;
-    }
+if (isset($data['type']) && $data['type'] === 'url_verification') {
+    echo $data['challenge'];
+    exit;
+}
 
-    if (empty($data['patient_name'])) return null;
-    return $data;
+$text = $data['event']['text'] ?? '';
+if (empty($text)) {
+    echo "No text";
+    exit;
+}
+
+$appointment = parseSlackMessage($text);
+if ($appointment) {
+    $id = createAppointment($pdo, $appointment);
+    echo "Appointment Created: " . $id;
+} else {
+    echo "Could not parse message";
 }
